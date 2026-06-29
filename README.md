@@ -14,9 +14,10 @@ shortLink, URL, or name.
 |------|--------------|
 | `list_boards` | All boards you can access — `{id, name, shortLink, url}`, nothing else. |
 | `list_custom_fields` | Custom fields on a board + the allowed options for `list`-type fields. Use it to discover field names/values. |
-| `find_cards` | **Main tool.** Find cards on a board, filtered by a custom field (`fieldName` + optional `value`), and/or `listName`, and/or `label`. Matching is case-insensitive (exact first, then substring). Omit `value` to match "field is set". |
+| `find_cards` | **Main tool.** Find cards on a board, filtered by a custom field (`fieldName` + `value`, or `values` to match ANY of several), and/or `listName`, and/or `label`. Matching is case-insensitive (exact first, then substring). Omit value(s) to match "field is set". |
 | `get_card` | Full content of one card: description, custom field values, checklists, attachments, comments, members, due date. |
-| `add_comment` | Post a comment to a card (handy for logging progress while solving a task). |
+| `add_comment` | Post a comment to a card (ask a clarifying question, or log progress). |
+| `set_custom_field` | Set/clear a custom field on a card; `createOption:true` adds a new list option. Used to mark status (e.g. `AI Ready → Done`). |
 
 ## Setup
 
@@ -68,6 +69,20 @@ git clone git@github.com:AxGrid/trello-mcp.git && cd trello-mcp && npm install
 
 Claude calls `find_cards({ board: "Stellar Kiosk", fieldName: "AI Ready", value: "Claude kiosk" })`,
 then `get_card(...)` on the match.
+
+## Task lifecycle via a custom field
+
+A single list-type field (here `AI Ready`) doubles as a status. Suggested values:
+
+| State | Value | How |
+|-------|-------|-----|
+| Queued for AI | `Claude kiosk`, `Claude Module`, … | pick up with `find_cards({fieldName:"AI Ready", values:["Claude kiosk","Claude Module"]})` |
+| Needs a human answer | `Need response` | `set_custom_field(card, "AI Ready", "Need response", createOption:true)` + `add_comment(card, "question…")` |
+| Done | `Done` | `set_custom_field(card, "AI Ready", "Done", createOption:true)` |
+
+Setting a new state moves the card out of the "queued" search automatically, since the
+field no longer equals a queued value. `createOption:true` is only needed the first time
+a value is introduced.
 
 ## Self-test
 Runs the core logic against your real account (read-only):

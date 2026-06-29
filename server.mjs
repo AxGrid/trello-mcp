@@ -40,13 +40,18 @@ const TOOLS = [
   {
     name: "find_cards",
     description:
-      "Find cards on a board, optionally filtered by a custom field value, list name, and/or label. This is the main tool: e.g. fieldName='AI Ready', value='Claude kiosk'. Matching is case-insensitive (exact first, then substring). Omit `value` to match cards where the field is simply set.",
+      "Find cards on a board, optionally filtered by a custom field value, list name, and/or label. This is the main tool: e.g. fieldName='AI Ready', value='Claude kiosk'. Use `values` to match ANY of several values at once, e.g. ['Claude kiosk','Claude Module'] to pull the whole queue, or ['Need response'] to see what's waiting on a human. Matching is case-insensitive (exact first, then substring). Omit value/values to match cards where the field is simply set.",
     inputSchema: {
       type: "object",
       properties: {
         board: { type: "string", description: "Board id, shortLink, URL, or unique name." },
         fieldName: { type: "string", description: "Custom field name to filter by, e.g. 'AI Ready'." },
-        value: { type: "string", description: "Desired value of the custom field, e.g. 'Claude kiosk'." },
+        value: { type: "string", description: "A single desired value of the custom field, e.g. 'Claude kiosk'." },
+        values: {
+          type: "array",
+          items: { type: "string" },
+          description: "Several values; a card matches if it has ANY of them (combined with `value`).",
+        },
         listName: { type: "string", description: "Optional: only cards whose list name contains this." },
         label: { type: "string", description: "Optional: only cards with this label name or color." },
       },

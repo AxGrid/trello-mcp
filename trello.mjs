@@ -102,7 +102,7 @@ function fieldValues(card, fields) {
  *  - listName: substring match against the card's list name
  *  - label: substring match against label name or color
  */
-export async function findCards({ board, fieldName, value, listName, label } = {}) {
+export async function findCards({ board, fieldName, value, values, listName, label } = {}) {
   const b = await resolveBoard(board);
   const [fields, lmap, cards] = await Promise.all([
     getCustomFields(b.id),
@@ -115,7 +115,8 @@ export async function findCards({ board, fieldName, value, listName, label } = {
   ]);
 
   let field = null;
-  let optionIds = null; // for list-type fields, the option ids that match `value`
+  let optionIds = null; // for list-type fields, the option ids that match any wanted value
+  let wanted = []; // the value(s) we're filtering on (any-match)
   if (fieldName) {
     field =
       fields.find((f) => norm(f.name) === norm(fieldName)) ||
@@ -124,15 +125,22 @@ export async function findCards({ board, fieldName, value, listName, label } = {
       const known = fields.map((f) => f.name).join(", ") || "(none)";
       throw new Error(`Custom field "${fieldName}" not found on board "${b.name}". Available: ${known}`);
     }
-    if (value !== undefined && value !== null && value !== "" && field.type === "list") {
+    wanted = (Array.isArray(values) && values.length ? values : [])
+      .concat(value !== undefined && value !== null && value !== "" ? [value] : [])
+      .filter((v) => v !== undefined && v !== null && v !== "");
+    if (wanted.length && field.type === "list") {
       const opts = field.options || [];
-      let m = opts.filter((o) => norm(o.value.text) === norm(value));
-      if (m.length === 0) m = opts.filter((o) => norm(o.value.text).includes(norm(value)));
-      if (m.length === 0) {
-        const known = opts.map((o) => o.value.text).join(", ") || "(none)";
-        throw new Error(`Value "${value}" not found for field "${field.name}". Options: ${known}`);
+      const ids = new Set();
+      for (const want of wanted) {
+        let m = opts.filter((o) => norm(o.value.text) === norm(want));
+        if (m.length === 0) m = opts.filter((o) => norm(o.value.text).includes(norm(want)));
+        m.forEach((o) => ids.add(o.id));
       }
-      optionIds = new Set(m.map((o) => o.id));
+      if (ids.size === 0) {
+        const known = opts.map((o) => o.value.text).join(", ") || "(none)";
+        throw new Error(`None of [${wanted.join(", ")}] found for field "${field.name}". Options: ${known}`);
+      }
+      optionIds = ids;
     }
   }
 
@@ -142,11 +150,11 @@ export async function findCards({ board, fieldName, value, listName, label } = {
       if (items.length === 0) return false;
       if (optionIds) {
         if (!items.some((it) => optionIds.has(it.idValue))) return false;
-      } else if (value !== undefined && value !== null && value !== "") {
-        // non-list field: stringify and compare
+      } else if (wanted.length) {
+        // non-list field: stringify and compare against any wanted value
         const hit = items.some((it) => {
           const v = cfValue(it, field);
-          return v !== null && (norm(v) === norm(value) || norm(v).includes(norm(value)));
+          return v !== null && wanted.some((w) => norm(v) === norm(w) || norm(v).includes(norm(w)));
         });
         if (!hit) return false;
       }

@@ -11,6 +11,7 @@ import {
   findCards,
   getCard,
   addComment,
+  setCustomField,
 } from "./trello.mjs";
 
 const TOOLS = [
@@ -68,7 +69,7 @@ const TOOLS = [
   },
   {
     name: "add_comment",
-    description: "Post a comment to a card (useful for logging progress while solving a task).",
+    description: "Post a comment to a card (useful for asking a clarifying question or logging progress while solving a task).",
     inputSchema: {
       type: "object",
       properties: {
@@ -76,6 +77,25 @@ const TOOLS = [
         text: { type: "string", description: "Comment body (Markdown supported)." },
       },
       required: ["card", "text"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "set_custom_field",
+    description:
+      "Set (or clear) a custom field on a card — e.g. mark a task done by setting AI Ready to 'Done'. For list-type fields the value is matched to an existing option; pass createOption:true to add a new option. Leave value empty to clear the field.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        card: { type: "string", description: "Card id, shortLink, or URL." },
+        field: { type: "string", description: "Custom field name, e.g. 'AI Ready'." },
+        value: { type: "string", description: "Value to set. Empty/omitted clears the field." },
+        createOption: {
+          type: "boolean",
+          description: "For list fields: create the option if it doesn't exist yet (default false).",
+        },
+      },
+      required: ["card", "field"],
       additionalProperties: false,
     },
   },
@@ -107,6 +127,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         break;
       case "add_comment":
         result = await addComment(a.card, a.text);
+        break;
+      case "set_custom_field":
+        result = await setCustomField(a.card, a.field, a.value, { createOption: a.createOption });
         break;
       default:
         throw new Error(`Unknown tool: ${name}`);

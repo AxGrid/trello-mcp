@@ -10,7 +10,7 @@ function creds() {
   return { key, token };
 }
 
-async function trello(path, params = {}, method = "GET") {
+async function trello(path, params = {}, method = "GET", body = null) {
   const { key, token } = creds();
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) {
@@ -18,7 +18,12 @@ async function trello(path, params = {}, method = "GET") {
   }
   url.searchParams.set("key", key);
   url.searchParams.set("token", token);
-  const res = await fetch(url, { method });
+  const opts = { method };
+  if (body !== null) {
+    opts.headers = { "Content-Type": "application/json" };
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, opts);
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`Trello API ${res.status} ${res.statusText} on ${method} ${path}: ${body.slice(0, 300)}`);
@@ -223,4 +228,61 @@ export async function addComment(card, text) {
   const ref = shortFromUrl(card, "c");
   const r = await trello(`/cards/${ref}/actions/comments`, { text }, "POST");
   return { ok: true, id: r?.id, card: ref };
+}
+
+/**
+ * Set (or clear) a custom field on a card.
+ *  - list field: `value` is matched against option text (exact then substring).
+ *    Pass createOption:true to add the option if it doesn't exist yet.
+ *  - text/number/date field: `value` is written as-is.
+ *  - checkbox field: truthy `value` -> checked.
+ *  - empty/null `value` clears the field.
+ */
+export async function setCustomField(card, fieldName, value, { createOption = false } = {}) {
+  const ref = shortFromUrl(card, "c");
+  const c = await trello(`/cards/${ref}`, { fields: "idBoard,name" });
+  const fields = await getCustomFields(c.idBoard);
+  const field =
+    fields.find((f) => norm(f.name) === norm(fieldName)) ||
+    fields.find((f) => norm(f.name).includes(norm(fieldName)));
+  if (!field) {
+    const known = fields.map((f) => f.name).join(", ") || "(none)";
+    throw new Error(`Custom field "${fieldName}" not found. Available: ${known}`);
+  }
+
+  const clearing = value === "" || value === null || value === undefined;
+  let body;
+  if (field.type === "list") {
+    if (clearing) {
+      body = { idValue: "" };
+    } else {
+      let opt =
+        (field.options || []).find((o) => norm(o.value.text) === norm(value)) ||
+        (field.options || []).find((o) => norm(o.value.text).includes(norm(value)));
+      if (!opt) {
+        if (!createOption) {
+          const known = (field.options || []).map((o) => o.value.text).join(", ") || "(none)";
+          throw new Error(
+            `Option "${value}" not found for "${field.name}". Existing: ${known}. Pass createOption:true to add it.`
+          );
+        }
+        opt = await trello(`/customFields/${field.id}/options`, {}, "POST", {
+          value: { text: String(value) },
+          pos: "bottom",
+        });
+      }
+      body = { idValue: opt.id };
+    }
+  } else if (field.type === "checkbox") {
+    body = { value: { checked: clearing ? "false" : (value === true || norm(value) === "true") ? "true" : "false" } };
+  } else if (field.type === "number") {
+    body = { value: { number: clearing ? "" : String(value) } };
+  } else if (field.type === "date") {
+    body = { value: { date: clearing ? "" : String(value) } };
+  } else {
+    body = { value: { text: clearing ? "" : String(value) } };
+  }
+
+  await trello(`/card/${ref}/customField/${field.id}/item`, {}, "PUT", body);
+  return { ok: true, card: c.name, field: field.name, value: clearing ? null : value };
 }

@@ -30,33 +30,37 @@ https://trello.com/1/authorize?expiration=never&scope=read,write&response_type=t
 
 > The Power-Up **Secret** is for OAuth and is NOT used here — only `API Key` + `Token`.
 
-### 2. Install
-```bash
-npm install
-```
-
-### 3. Register with Claude Code
+### 2. Register with Claude Code — zero clone, straight from GitHub
 ```bash
 claude mcp add trello-cf --scope user \
   -e TRELLO_API_KEY=YOUR_KEY \
   -e TRELLO_TOKEN=YOUR_TOKEN \
-  -- node /absolute/path/to/trello-mcp/server.mjs
+  -- npx -y github:AxGrid/trello-mcp
 ```
+`--scope user` makes it available in every project. `npx` installs and runs it on
+first launch — no `git clone`, no `npm install`. Restart Claude Code afterwards.
 
 Or in `claude_desktop_config.json` / any MCP client:
 ```json
 {
   "mcpServers": {
     "trello-cf": {
-      "command": "node",
-      "args": ["/absolute/path/to/trello-mcp/server.mjs"],
+      "command": "npx",
+      "args": ["-y", "github:AxGrid/trello-mcp"],
       "env": { "TRELLO_API_KEY": "YOUR_KEY", "TRELLO_TOKEN": "YOUR_TOKEN" }
     }
   }
 }
 ```
 
-Restart the client so it picks up the new server.
+> `npx` caches the GitHub package per resolved commit. To force a pull of the latest
+> `main`, clear it once: `npx clear-npx-cache` (or `rm -rf ~/.npm/_npx`).
+
+### Local / dev install
+```bash
+git clone git@github.com:AxGrid/trello-mcp.git && cd trello-mcp && npm install
+# then point the client at: node /abs/path/to/trello-mcp/server.mjs
+```
 
 ## Example
 

@@ -6,6 +6,11 @@
   "bin": {
     "trello-cf-mcp": "server.mjs"
   },
+  "files": [
+    "server.mjs",
+    "trello.mjs",
+    "README.md"
+  ],
   "scripts": {
     "start": "node server.mjs",
     "selftest": "node selftest.mjs"

@@ -18,6 +18,7 @@ shortLink, URL, or name.
 | `get_card` | Full content of one card: description, custom field values, checklists, attachments, comments, members, due date. |
 | `add_comment` | Post a comment to a card (ask a clarifying question, or log progress). |
 | `set_custom_field` | Set/clear a custom field on a card; `createOption:true` adds a new list option. Used to mark status (e.g. `AI Ready → Done`). |
+| `attach_file` | Attach a file to a card — a local file by `path` or a remote file by `url`. Handy for posting a result file when finishing a task. |
 
 ## Setup
 
@@ -78,7 +79,7 @@ A single list-type field (here `AI Ready`) doubles as a status. Suggested values
 |-------|-------|-----|
 | Queued for AI | `Claude kiosk`, `Claude Module`, … | pick up with `find_cards({fieldName:"AI Ready", values:["Claude kiosk","Claude Module"]})` |
 | Needs a human answer | `Need response` | `set_custom_field(card, "AI Ready", "Need response", createOption:true)` + `add_comment(card, "question…")` |
-| Done | `Done` | `set_custom_field(card, "AI Ready", "Done", createOption:true)` |
+| Done | `Done` | optionally `attach_file(card, path:"…/result.…")`, then `set_custom_field(card, "AI Ready", "Done", createOption:true)` |
 
 Setting a new state moves the card out of the "queued" search automatically, since the
 field no longer equals a queued value. `createOption:true` is only needed the first time

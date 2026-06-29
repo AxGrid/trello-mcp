@@ -1,4 +1,7 @@
 // Core Trello REST helpers. No MCP / no deps — importable for self-tests.
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+
 const BASE = "https://api.trello.com/1";
 
 function creds() {
@@ -293,4 +296,39 @@ export async function setCustomField(card, fieldName, value, { createOption = fa
 
   await trello(`/card/${ref}/customField/${field.id}/item`, {}, "PUT", body);
   return { ok: true, card: c.name, field: field.name, value: clearing ? null : value };
+}
+
+/**
+ * Attach a file to a card — either a local file (`path`, multipart upload) or a
+ * remote file (`url`). `name` overrides the displayed attachment name. Useful for
+ * posting a result file when finishing a task. (Trello caps attachment size by plan.)
+ */
+export async function attachFile(card, { path, url, name, mimeType } = {}) {
+  const ref = shortFromUrl(card, "c");
+  const { key, token } = creds();
+  const endpoint = new URL(`${BASE}/cards/${ref}/attachments`);
+  endpoint.searchParams.set("key", key);
+  endpoint.searchParams.set("token", token);
+
+  let res;
+  if (url) {
+    endpoint.searchParams.set("url", url);
+    if (name) endpoint.searchParams.set("name", name);
+    res = await fetch(endpoint, { method: "POST" });
+  } else if (path) {
+    const data = await readFile(path); // throws a clear error if the file is missing
+    const form = new FormData();
+    form.append("file", new Blob([data], mimeType ? { type: mimeType } : undefined), name || basename(path));
+    if (mimeType) form.append("mimeType", mimeType);
+    res = await fetch(endpoint, { method: "POST", body: form });
+  } else {
+    throw new Error("attach_file: provide either `path` (local file) or `url`");
+  }
+
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`Trello attach ${res.status} ${res.statusText}: ${t.slice(0, 300)}`);
+  }
+  const a = await res.json();
+  return { ok: true, id: a.id, name: a.name, url: a.url, bytes: a.bytes ?? null };
 }

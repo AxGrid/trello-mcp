@@ -12,6 +12,7 @@ import {
   getCard,
   addComment,
   setCustomField,
+  attachFile,
 } from "./trello.mjs";
 
 const TOOLS = [
@@ -104,6 +105,23 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "attach_file",
+    description:
+      "Attach a file to a card — a local file by `path`, or a remote file by `url`. Handy for posting a result file when finishing a task.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        card: { type: "string", description: "Card id, shortLink, or URL." },
+        path: { type: "string", description: "Absolute path to a local file to upload." },
+        url: { type: "string", description: "URL of a remote file to attach (instead of path)." },
+        name: { type: "string", description: "Optional display name for the attachment." },
+        mimeType: { type: "string", description: "Optional MIME type for an uploaded local file." },
+      },
+      required: ["card"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const server = new Server(
@@ -135,6 +153,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         break;
       case "set_custom_field":
         result = await setCustomField(a.card, a.field, a.value, { createOption: a.createOption });
+        break;
+      case "attach_file":
+        result = await attachFile(a.card, { path: a.path, url: a.url, name: a.name, mimeType: a.mimeType });
         break;
       default:
         throw new Error(`Unknown tool: ${name}`);

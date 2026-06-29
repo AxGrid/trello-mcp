@@ -1,0 +1,16 @@
+{
+  "name": "trello-cf-mcp",
+  "version": "1.0.0",
+  "description": "Trello MCP server with custom-field search",
+  "type": "module",
+  "bin": {
+    "trello-cf-mcp": "server.mjs"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "selftest": "node selftest.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  }
+}
